@@ -58,3 +58,37 @@ func PutSubscription(ctx *gin.Context) {
 	}
 	getTouch(ctx)
 }
+
+/*使用代理更新订阅*/
+func PutSubscriptionWithProxy(ctx *gin.Context) {
+	updatingMu.Lock()
+	if updating {
+		common.ResponseError(ctx, processingErr)
+		updatingMu.Unlock()
+		return
+	}
+	updating = true
+	updatingMu.Unlock()
+	defer func() {
+		updatingMu.Lock()
+		updating = false
+		updatingMu.Unlock()
+	}()
+
+	var data struct {
+		configure.Which
+		ProxyURL string `json:"proxyURL"`
+	}
+	err := ctx.ShouldBindJSON(&data)
+	index := data.ID - 1
+	if err != nil || data.TYPE != configure.SubscriptionType || index < 0 || index >= configure.GetLenSubscriptions() {
+		common.ResponseError(ctx, logError("bad request: ID exceed range"))
+		return
+	}
+	err = service.UpdateSubscriptionWithProxy(index, false, data.ProxyURL)
+	if err != nil {
+		common.ResponseError(ctx, logError(err))
+		return
+	}
+	getTouch(ctx)
+}

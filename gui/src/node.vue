@@ -268,6 +268,15 @@
                   </b-button>
                   <b-button
                     size="is-small"
+                    icon-left=" github-circle iconfont icon-sync"
+                    outlined
+                    type="is-warning"
+                    @click="handleClickUpdateSubscriptionWithProxy(props.row)"
+                  >
+                    {{ $t("operations.updateWithProxy") }}
+                  </b-button>
+                  <b-button
+                    size="is-small"
                     icon-left=" github-circle iconfont icon-wendangxiugai"
                     outlined
                     type="is-info"
@@ -1500,6 +1509,39 @@ export default {
             queue: false,
           });
         });
+      });
+    },
+    handleClickUpdateSubscriptionWithProxy(row) {
+      this.$buefy.dialog.prompt({
+        message: this.$t("subscription.proxyURL"),
+        inputAttrs: {
+          placeholder: this.$t("subscription.proxyURLPlaceholder"),
+          type: "url"
+        },
+        trapFocus: true,
+        onConfirm: (proxyURL) => {
+          this.$axios({
+            url: apiRoot + "/subscription/proxy",
+            method: "put",
+            data: {
+              id: row.id,
+              _type: row._type,
+              proxyURL: proxyURL
+            },
+          }).then((res) => {
+            handleResponse(res, this, () => {
+              this.refreshTableData(res.data.data.touch, res.data.data.running);
+              this.updateConnectView();
+              this.$buefy.toast.open({
+                message: this.$t("common.success"),
+                type: "is-primary",
+                position: "is-top",
+                duration: 5000,
+                queue: false,
+              });
+            });
+          });
+        }
       });
     },
     handleClickCreate() {

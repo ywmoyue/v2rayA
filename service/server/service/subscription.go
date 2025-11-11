@@ -200,17 +200,29 @@ func getDataUsageStatus(bytesUsed, bytesRemaining uint64) (status string) {
 	return
 }
 
-func UpdateSubscription(index int, disconnectIfNecessary bool) (err error) {
+// UpdateSubscriptionWithProxy 使用指定代理更新订阅
+func UpdateSubscriptionWithProxy(index int, disconnectIfNecessary bool, proxyURL string) (err error) {
 	subscriptions := configure.GetSubscriptions()
 	addr := subscriptions[index].Address
-	c := httpClient.GetHttpClientAutomatically()
+	
+	var c *http.Client
+	if proxyURL != "" {
+		c, err = httpClient.GetHttpClientWithProxy(proxyURL)
+		if err != nil {
+			return fmt.Errorf("failed to create http client with proxy: %v", err)
+		}
+	} else {
+		c = httpClient.GetHttpClientAutomatically()
+	}
+	
 	resolv.CheckResolvConf()
 	subscriptionInfos, status, err := ResolveSubscriptionWithClient(addr, c)
 	if err != nil {
 		reason := "failed to resolve subscription address: " + err.Error()
-		log.Warn("UpdateSubscription: %v: %v", err, subscriptionInfos)
-		return fmt.Errorf("UpdateSubscription: %v", reason)
+		log.Warn("UpdateSubscriptionWithProxy: %v: %v", err, subscriptionInfos)
+		return fmt.Errorf("UpdateSubscriptionWithProxy: %v", reason)
 	}
+	
 	infoServerRaws := make([]configure.ServerRaw, len(subscriptionInfos))
 	css := configure.GetConnectedServers()
 	cssAfter := css.Get()
@@ -248,7 +260,7 @@ func UpdateSubscription(index int, disconnectIfNecessary bool) (err error) {
 				err = Disconnect(*css.Get()[cssIndex], false)
 				if err != nil {
 					reason := "failed to disconnect previous server"
-					return fmt.Errorf("UpdateSubscription: %v", reason)
+					return fmt.Errorf("UpdateSubscriptionWithProxy: %v", reason)
 				}
 			} else {
 				// 将之前连接的节点append进去
@@ -265,6 +277,10 @@ func UpdateSubscription(index int, disconnectIfNecessary bool) (err error) {
 	subscriptions[index].Status = string(touch.NewUpdateStatus())
 	subscriptions[index].Info = status
 	return configure.SetSubscription(index, &subscriptions[index])
+}
+
+func UpdateSubscription(index int, disconnectIfNecessary bool) (err error) {
+	return UpdateSubscriptionWithProxy(index, disconnectIfNecessary, "")
 }
 
 func ModifySubscriptionRemark(subscription touch.Subscription) (err error) {
